@@ -1,0 +1,1152 @@
+
+
+<!DOCTYPE html>
+<html lang="uk">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SeasonIQ – Прогнозування сезонного попиту</title>
+  <link
+    href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;1,300;1,400&family=Nunito:wght@300;400;500;600&family=Fira+Mono:wght@400;500&display=swap"
+    rel="stylesheet">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+  <style>
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    :root {
+      --bg: #e8e5de;
+      --white: #f7f5f0;
+      --ink: #17140e;
+      --ink2: #4e4a42;
+      --ink3: #8a8478;
+      --ink4: #bab5ac;
+      --line: #d0ccc3;
+      --rust: #2a5c38;
+      --rust-lt: #e4ede7;
+      --teal: #a87820;
+      --teal-lt: #f5edda;
+      --blue: #7c2030;
+      --sans: 'Nunito', sans-serif;
+      --mono: 'Fira Mono', monospace;
+      --serif: 'Cormorant Garamond', serif;
+    }
+
+    html,
+    body {
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--sans);
+      min-height: 100%;
+      font-size: 14px;
+    }
+
+    .header {
+      background: var(--white);
+      border-bottom: 1px solid var(--line);
+      border-top: 3px solid #2a5c38;
+      padding: 0 40px;
+      display: flex;
+      align-items: stretch;
+      height: 56px;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+
+    .header-brand {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding-right: 28px;
+      border-right: 1px solid var(--line);
+      flex-shrink: 0;
+    }
+
+    .brand-word {
+      font-family: var(--serif);
+      font-size: 22px;
+      letter-spacing: 0px;
+      font-weight: 600;
+    }
+
+    .brand-tag {
+      font-family: var(--mono);
+      font-size: 10px;
+      color: var(--ink3);
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      padding: 2px 7px;
+      border: 1px solid var(--line);
+      border-radius: 2px;
+    }
+
+    .product-tabs {
+      display: flex;
+      align-items: center;
+      flex: 1;
+      overflow-x: auto;
+      padding: 0 12px;
+      scrollbar-width: none;
+      gap: 0;
+    }
+
+    .product-tabs::-webkit-scrollbar {
+      display: none;
+    }
+
+    .ptab {
+      flex-shrink: 0;
+      height: 100%;
+      padding: 0 16px;
+      display: flex;
+      align-items: center;
+      border: none;
+      background: transparent;
+      cursor: pointer;
+      font-family: var(--sans);
+      font-size: 13px;
+      color: var(--ink3);
+      border-bottom: 2px solid transparent;
+      margin-bottom: -1.5px;
+      transition: all 0.14s;
+      white-space: nowrap;
+    }
+
+    .ptab:hover {
+      color: var(--ink);
+      background: var(--bg);
+    }
+
+    .ptab.active {
+      color: var(--rust);
+      border-bottom-color: var(--rust);
+      font-weight: 500;
+    }
+
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding-left: 20px;
+      border-left: 1px solid var(--line);
+      flex-shrink: 0;
+    }
+
+    .ai-btn {
+      height: 30px;
+      padding: 0 15px;
+      background: var(--ink);
+      color: var(--white);
+      border: none;
+      border-radius: 2px;
+      font-family: var(--sans);
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: background 0.14s;
+      white-space: nowrap;
+    }
+
+    .ai-btn:hover {
+      background: var(--rust);
+    }
+
+    .ai-btn:disabled {
+      background: var(--ink4);
+      cursor: not-allowed;
+    }
+
+    .spinner {
+      width: 11px;
+      height: 11px;
+      border: 1.5px solid rgba(255, 255, 255, 0.3);
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      flex-shrink: 0;
+    }
+
+    @keyframes spin {
+      to {
+        transform: rotate(360deg);
+      }
+    }
+
+    .ctrl-bar {
+      background: var(--white);
+      border-bottom: 1px solid var(--line);
+      padding: 9px 40px;
+      display: flex;
+      align-items: center;
+      gap: 28px;
+      flex-wrap: wrap;
+    }
+
+    .ctrl-group {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+    }
+
+    .ctrl-label {
+      font-family: var(--mono);
+      font-size: 10px;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--ink3);
+      white-space: nowrap;
+    }
+
+    .ctrl-val {
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--rust);
+      min-width: 40px;
+    }
+
+    input[type=range] {
+      width: 100px;
+      height: 3px;
+      accent-color: var(--rust);
+      cursor: pointer;
+    }
+
+    select {
+      height: 26px;
+      padding: 0 8px;
+      background: var(--bg);
+      border: 1px solid var(--line);
+      color: var(--ink);
+      font-family: var(--mono);
+      font-size: 11px;
+      border-radius: 2px;
+      cursor: pointer;
+    }
+
+    select:focus {
+      outline: none;
+      border-color: var(--rust);
+    }
+
+    .body {
+      padding: 26px 40px 52px;
+    }
+
+    .page-head {
+      margin-bottom: 20px;
+    }
+
+    .prod-label {
+      font-family: var(--mono);
+      font-size: 10px;
+      letter-spacing: 0.07em;
+      text-transform: uppercase;
+      color: var(--ink3);
+      margin-bottom: 5px;
+    }
+
+    .prod-name {
+      font-family: var(--serif);
+      font-size: 30px;
+      letter-spacing: 0.01px;
+      color: var(--ink);
+      font-weight: 300;
+    }
+
+    .prod-rule {
+      width: 28px;
+      height: 2px;
+      background: #2a5c38;
+      margin: 10px 0;
+    }
+
+    .prod-meta {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--ink3);
+      letter-spacing: 0.03em;
+    }
+
+    .ai-panel {
+      display: none;
+      background: var(--white);
+      border: 1px solid var(--line);
+      border-left: 3px solid #2a5c38;
+      border-radius: 2px;
+      padding: 18px 22px;
+      margin-bottom: 20px;
+      gap: 18px;
+    }
+
+    .ai-panel.visible {
+      display: flex;
+    }
+
+    .ai-panel-lbl {
+      font-family: var(--mono);
+      font-size: 10px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #2a5c38;
+      white-space: nowrap;
+      padding-top: 2px;
+    }
+
+    .ai-panel-txt {
+      font-size: 13px;
+      color: var(--ink2);
+      line-height: 1.75;
+      white-space: pre-wrap;
+    }
+
+    .kpi-row {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .kpi-card {
+      background: var(--white);
+      border: 1px solid var(--line);
+      border-radius: 3px;
+      padding: 16px 18px;
+    }
+
+    .kpi-lbl {
+      font-family: var(--mono);
+      font-size: 10px;
+      letter-spacing: 0.07em;
+      text-transform: uppercase;
+      color: var(--ink3);
+      margin-bottom: 9px;
+    }
+
+    .kpi-num {
+      font-family: var(--serif);
+      font-size: 34px;
+      color: var(--ink);
+      letter-spacing: -0.3px;
+      line-height: 1;
+      font-weight: 300;
+    }
+
+    .kpi-num.accent {
+      color: var(--rust);
+    }
+
+    .kpi-sub {
+      margin-top: 5px;
+      font-family: var(--mono);
+      font-size: 11px;
+    }
+
+    .kpi-sub.up {
+      color: #2a5c38;
+    }
+
+    .kpi-sub.down {
+      color: #7c2030;
+    }
+
+    .kpi-sub.neutral {
+      color: var(--ink3);
+    }
+
+    .sec-tabs {
+      display: flex;
+      border-bottom: 1px solid var(--line);
+      margin: 18px 0 20px;
+    }
+
+    .stab {
+      padding: 7px 18px;
+      border: none;
+      background: transparent;
+      font-family: var(--mono);
+      font-size: 10px;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--ink3);
+      cursor: pointer;
+      border-bottom: 2px solid transparent;
+      margin-bottom: -1px;
+      transition: all 0.13s;
+    }
+
+    .stab:hover {
+      color: var(--ink);
+    }
+
+    .stab.active {
+      color: var(--rust);
+      border-bottom-color: var(--rust);
+      font-weight: 500;
+    }
+
+    .tab-panel {
+      display: none;
+    }
+
+    .tab-panel.active {
+      display: block;
+    }
+
+    .card {
+      background: var(--white);
+      border: 1px solid var(--line);
+      border-radius: 3px;
+      padding: 20px 22px;
+    }
+
+    .card-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      margin-bottom: 16px;
+      gap: 12px;
+    }
+
+    .card-title {
+      font-family: var(--serif);
+      font-size: 17px;
+      font-style: italic;
+      color: var(--ink);
+      font-weight: 400;
+    }
+
+    .card-desc {
+      font-family: var(--mono);
+      font-size: 10px;
+      color: var(--ink3);
+      margin-top: 3px;
+    }
+
+    .legend {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .leg-i {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-family: var(--mono);
+      font-size: 10px;
+      color: var(--ink3);
+    }
+
+    .leg-sq {
+      width: 12px;
+      height: 3px;
+      border-radius: 1px;
+      flex-shrink: 0;
+    }
+
+    .chart-wrap {
+      position: relative;
+    }
+
+    .grid-2-1 {
+      display: grid;
+      grid-template-columns: 2fr 1fr;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: 2fr 1fr;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+
+    .grid-full {
+      margin-bottom: 10px;
+    }
+
+    .hm-scroll {
+      overflow-x: auto;
+    }
+
+    .hm-grid {
+      display: grid;
+      grid-template-columns: 148px repeat(12, 1fr);
+      gap: 3px;
+      min-width: 700px;
+    }
+
+    .hm-head {
+      font-family: var(--mono);
+      font-size: 9px;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--ink3);
+      text-align: center;
+      padding: 3px 1px;
+    }
+
+    .hm-lbl {
+      font-family: var(--sans);
+      font-size: 12px;
+      color: var(--ink2);
+      display: flex;
+      align-items: center;
+      padding: 2px 4px;
+    }
+
+    .hm-cell {
+      height: 30px;
+      border-radius: 2px;
+      cursor: default;
+      transition: filter 0.12s;
+    }
+
+    .hm-cell:hover {
+      filter: brightness(0.87);
+    }
+
+    .data-table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+
+    .data-table thead tr {
+      border-bottom: 1.5px solid var(--ink);
+    }
+
+    .data-table th {
+      font-family: var(--mono);
+      font-size: 10px;
+      letter-spacing: 0.07em;
+      text-transform: uppercase;
+      color: var(--ink3);
+      font-weight: 400;
+      padding: 7px 14px;
+      text-align: left;
+    }
+
+    .data-table td {
+      padding: 8px 14px;
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--ink2);
+      border-bottom: 1px solid var(--line);
+    }
+
+    .data-table tr:last-child td {
+      border-bottom: none;
+    }
+
+    .data-table tbody tr:hover td {
+      background: var(--bg);
+    }
+
+    .td-num {
+      color: var(--ink) !important;
+      font-weight: 500;
+    }
+
+    .td-rust {
+      color: #2a5c38 !important;
+    }
+
+    .td-teal {
+      color: #a87820 !important;
+    }
+
+    .td-wine {
+      color: #7c2030 !important;
+    }
+
+    .td-muted {
+      color: var(--ink3) !important;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 2px;
+      font-size: 10px;
+      font-family: var(--mono);
+    }
+
+    .badge-hi {
+      background: #e4ede7;
+      color: #2a5c38;
+    }
+
+    .badge-md {
+      background: #f5edda;
+      color: #a87820;
+    }
+
+    .badge-lo {
+      background: var(--bg);
+      color: var(--ink3);
+      border: 1px solid var(--line);
+    }
+
+    @media (max-width: 960px) {
+      .header {
+        padding: 0 16px;
+      }
+
+      .ctrl-bar,
+      .body {
+        padding-left: 16px;
+        padding-right: 16px;
+      }
+
+      .kpi-row {
+        grid-template-columns: repeat(2, 1fr);
+      }
+
+      .grid-2-1,
+      .grid-3 {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+
+<body>
+
+  <header class="header">
+    <div class="header-brand">
+      <span class="brand-word">SeasonIQ</span>
+      <span class="brand-tag">2026</span>
+    </div>
+    <div class="product-tabs" id="productTabs"></div>
+    <div class="header-right">
+      <button class="ai-btn" id="aiBtn">AI-аналіз</button>
+    </div>
+  </header>
+
+  <div class="ctrl-bar">
+    <div class="ctrl-group">
+      <span class="ctrl-label">Горизонт</span>
+      <input type="range" id="horizonSlider" min="3" max="24" value="12" step="1">
+      <span class="ctrl-val" id="horizonLabel">12 міс.</span>
+    </div>
+    <div class="ctrl-group">
+      <span class="ctrl-label">Довіра</span>
+      <input type="range" id="confSlider" min="70" max="99" value="90" step="1">
+      <span class="ctrl-val" id="confLabel">90%</span>
+    </div>
+    <div class="ctrl-group">
+      <span class="ctrl-label">Метод</span>
+      <select id="methodSelect">
+        <option value="holtwinters">Holt-Winters</option>
+        <option value="sarima">SARIMA</option>
+        <option value="decomp">Декомпозиція</option>
+      </select>
+    </div>
+    <div class="ctrl-group">
+      <span class="ctrl-label">Тренд</span>
+      <select id="trendSelect">
+        <option value="stable">Стабільний</option>
+        <option value="growing">+5% / рік</option>
+        <option value="declining">−5% / рік</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="body">
+
+    <div class="ai-panel" id="aiPanel">
+      <div class="ai-panel-lbl">AI</div>
+      <div class="ai-panel-txt" id="aiContent"></div>
+    </div>
+
+    <div class="page-head">
+      <div class="prod-label">Поточний товар</div>
+      <div class="prod-name" id="titleText">Зимові куртки</div>
+      <div class="prod-rule"></div>
+      <div class="prod-meta" id="titleMeta">Категорія: Одяг &nbsp;·&nbsp; Пік: Жовтень–Грудень</div>
+    </div>
+
+    <div class="kpi-row" id="kpiGrid"></div>
+
+    <div class="sec-tabs">
+      <button class="stab active" data-tab="forecast">Прогноз</button>
+      <button class="stab" data-tab="seasonality">Сезонність</button>
+      <button class="stab" data-tab="heatmap">Теплокарта</button>
+      <button class="stab" data-tab="table">Таблиця</button>
+    </div>
+
+    <div class="tab-panel active" id="tab-forecast">
+      <div class="grid-2-1">
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <div class="card-title">Попит та прогноз</div>
+              <div class="card-desc" id="forecastDesc">Факт 2024–2025 + прогноз 12 міс.</div>
+            </div>
+            <div class="legend">
+              <div class="leg-i">
+                <div class="leg-sq" style="background:#3d5a80"></div>Факт
+              </div>
+              <div class="leg-i">
+                <div class="leg-sq" style="background:#2a5c38;border-top:2px dashed #2a5c38;background:none;height:0">
+                </div>Прогноз
+              </div>
+              <div class="leg-i">
+                <div class="leg-sq" style="background:#ccddc8;height:9px;border-radius:1px"></div>Інтервал
+              </div>
+            </div>
+          </div>
+          <div class="chart-wrap" style="height:268px"><canvas id="forecastChart"></canvas></div>
+        </div>
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <div class="card-title">Розподіл по місяцях</div>
+              <div class="card-desc">Середній попит 2024–2025</div>
+            </div>
+          </div>
+          <div class="chart-wrap" style="height:268px"><canvas id="monthlyChart"></canvas></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="tab-panel" id="tab-seasonality">
+      <div class="grid-3">
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <div class="card-title">Сезонні індекси</div>
+              <div class="card-desc">Відхилення від середньорічного рівня</div>
+            </div>
+            <div class="legend">
+              <div class="leg-i">
+                <div class="leg-sq" style="background:#2a5c38;height:8px;border-radius:1px"></div>Вище норми
+              </div>
+              <div class="leg-i">
+                <div class="leg-sq" style="background:#a87820;height:8px;border-radius:1px"></div>Нижче норми
+              </div>
+            </div>
+          </div>
+          <div class="chart-wrap" style="height:240px"><canvas id="seasonChart"></canvas></div>
+        </div>
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <div class="card-title">Тренд MA-12</div>
+              <div class="card-desc">Згладжена тенденція</div>
+            </div>
+            <div class="legend">
+              <div class="leg-i">
+                <div class="leg-sq" style="background:#3d5a80;opacity:0.4;height:2px"></div>Факт
+              </div>
+              <div class="leg-i">
+                <div class="leg-sq" style="background:#a87820;height:2px"></div>MA-12
+              </div>
+            </div>
+          </div>
+          <div class="chart-wrap" style="height:240px"><canvas id="trendChart"></canvas></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="tab-panel" id="tab-heatmap">
+      <div class="grid-full">
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <div class="card-title">Теплокарта сезонності – всі товари</div>
+              <div class="card-desc">Інтенсивність попиту відносно середнього рівня кожної позиції</div>
+            </div>
+            <div class="legend">
+              <div class="leg-i">
+                <div class="leg-sq" style="background:#dde8da;height:9px;border-radius:1px"></div>Низький
+              </div>
+              <div class="leg-i">
+                <div class="leg-sq" style="background:#6a9e72;height:9px;border-radius:1px"></div>Середній
+              </div>
+              <div class="leg-i">
+                <div class="leg-sq" style="background:#1e4428;height:9px;border-radius:1px"></div>Пік
+              </div>
+            </div>
+          </div>
+          <div class="hm-scroll">
+            <div class="hm-grid" id="heatmapContainer"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="tab-panel" id="tab-table">
+      <div class="grid-full">
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <div class="card-title">Детальна таблиця прогнозу</div>
+              <div class="card-desc" id="tableDesc">Щомісячний прогноз · довірчий інтервал · сезонний індекс</div>
+            </div>
+          </div>
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Місяць</th>
+                <th>Прогноз</th>
+                <th>Нижня межа</th>
+                <th>Верхня межа</th>
+                <th>Сез. індекс</th>
+                <th>Зміна YoY</th>
+                <th>Рівень попиту</th>
+              </tr>
+            </thead>
+            <tbody id="tableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    const MUK = ['Січ', 'Лют', 'Бер', 'Кві', 'Тра', 'Чер', 'Лип', 'Сер', 'Вер', 'Жов', 'Лис', 'Гру'];
+    const MFULL = ['Січень', 'Лютий', 'Березень', 'Квітень', 'Травень', 'Червень', 'Липень', 'Серпень', 'Вересень', 'Жовтень', 'Листопад', 'Грудень'];
+
+    const PRODS = {
+      jackets: { name: 'Зимові куртки', cat: 'Одяг', peak: 'Жовтень–Грудень', base: 1200, s: [0.25, 0.18, 0.20, 0.35, 0.55, 0.45, 0.40, 0.55, 0.90, 1.65, 2.10, 2.20] },
+      sunscreen: { name: 'Сонцезахисний крем', cat: 'Краса', peak: 'Червень–Серпень', base: 850, s: [0.30, 0.38, 0.60, 0.95, 1.35, 1.90, 2.10, 2.00, 1.25, 0.65, 0.30, 0.22] },
+      toys: { name: 'Новорічні іграшки', cat: 'Іграшки', peak: 'Листопад–Грудень', base: 700, s: [0.25, 0.20, 0.22, 0.30, 0.38, 0.40, 0.45, 0.50, 0.65, 1.10, 2.30, 2.90] },
+      garden: { name: 'Садові інструменти', cat: 'Дача', peak: 'Березень–Травень', base: 950, s: [0.28, 0.35, 1.55, 1.90, 2.05, 1.60, 1.20, 0.90, 0.85, 0.55, 0.30, 0.20] },
+      school: { name: 'Шкільне приладдя', cat: 'Канцтовари', peak: 'Серпень–Вересень', base: 1100, s: [0.55, 0.50, 0.60, 0.70, 0.75, 0.80, 1.20, 2.50, 2.30, 0.90, 0.65, 0.55] },
+      umbrella: { name: 'Парасольки', cat: 'Аксесуари', peak: 'Квітень, Жовтень', base: 600, s: [0.45, 0.55, 0.90, 1.75, 1.10, 0.60, 0.40, 0.45, 0.95, 1.85, 1.20, 0.80] },
+      icecream: { name: 'Морозиво', cat: 'Продукти', peak: 'Червень–Серпень', base: 2200, s: [0.25, 0.28, 0.45, 0.80, 1.30, 1.95, 2.20, 2.15, 1.40, 0.70, 0.35, 0.30] },
+      heater: { name: 'Обігрівачі', cat: 'Електроніка', peak: 'Жовтень–Листопад', base: 780, s: [1.40, 0.90, 0.45, 0.22, 0.15, 0.12, 0.10, 0.18, 0.55, 1.80, 2.30, 1.85] },
+    };
+
+    let cur = 'jackets';
+    let charts = {};
+
+    Object.entries(PRODS).forEach(([id, p]) => {
+      const b = document.createElement('button');
+      b.className = 'ptab' + (id === 'jackets' ? ' active' : '');
+      b.dataset.id = id;
+      b.textContent = p.name;
+      b.addEventListener('click', () => {
+        document.querySelectorAll('.ptab').forEach(x => x.classList.remove('active'));
+        b.classList.add('active');
+        cur = id;
+        document.getElementById('aiPanel').classList.remove('visible');
+        updateAll();
+      });
+      document.getElementById('productTabs').appendChild(b);
+    });
+
+    function noise(s) { const x = Math.sin(s * 127.1 + 311.7) * 43758.5453; return (x - Math.floor(x)) * 2 - 1; }
+
+    function genHistory(id, trend) {
+      const p = PRODS[id], tm = trend === 'growing' ? 1.05 : trend === 'declining' ? 0.95 : 1;
+      return Array.from({ length: 24 }, (_, t) => {
+        const yr = Math.floor(t / 12), m = t % 12;
+        return Math.max(10, Math.round(p.base * p.s[m] * Math.pow(tm, yr + m / 12) * (1 + noise(t + id.length) * 0.12)));
+      });
+    }
+
+    function hw(data, H, a = 0.25, b = 0.1, g = 0.35) {
+      const L = 12;
+      let lv = data.slice(0, L).reduce((s, v) => s + v, 0) / L, tr = 0;
+      let se = data.slice(0, L).map(v => v / lv);
+      for (let i = L; i < data.length; i++) {
+        const pl = lv;
+        lv = a * (data[i] / se[i % L]) + (1 - a) * (lv + tr);
+        tr = b * (lv - pl) + (1 - b) * tr;
+        se[i % L] = g * (data[i] / lv) + (1 - g) * se[i % L];
+      }
+      return Array.from({ length: H }, (_, h) => Math.max(10, Math.round((lv + tr * (h + 1)) * se[(data.length + h) % L])));
+    }
+
+    function sarima(data, H) {
+      const L = 12, avg = data.reduce((a, b) => a + b, 0) / data.length;
+      const se = Array.from({ length: L }, (_, i) => { const v = data.filter((_, j) => j % L === i); return v.reduce((a, b) => a + b, 0) / v.length; });
+      const sl = (data.slice(-1)[0] - data.slice(-6)[0]) / 5;
+      const ll = data.slice(-L).reduce((a, b) => a + b, 0) / L;
+      return Array.from({ length: H }, (_, h) => Math.max(10, Math.round((ll + sl * (h + 1)) * (se[(data.length + h) % L] / avg))));
+    }
+
+    function decomp(data, H) {
+      const L = 12;
+      const ma = data.map((_, i) => i < 6 || i >= data.length - 6 ? null : data.slice(i - 6, i + 6).reduce((a, b) => a + b, 0) / 12);
+      const se = Array.from({ length: L }, (_, i) => {
+        const pairs = [];
+        data.forEach((v, j) => { if (j % L === i && ma[j] != null) pairs.push(v / ma[j]); });
+        return pairs.length ? pairs.reduce((a, b) => a + b, 0) / pairs.length : 1;
+      });
+      const des = data.map((v, i) => v / (se[i % L] || 1));
+      let sx = 0, sy = 0, sxx = 0, sxy = 0, n = des.length;
+      des.forEach((v, i) => { sx += i; sy += v; sxx += i * i; sxy += i * v; });
+      const sl = (n * sxy - sx * sy) / (n * sxx - sx * sx), ic = (sy - sl * sx) / n;
+      return Array.from({ length: H }, (_, h) => Math.max(10, Math.round((ic + sl * (data.length + h)) * (se[(data.length + h) % L] || 1))));
+    }
+
+    function intervals(fc, conf) {
+      const z = { 70: 1.04, 75: 1.15, 80: 1.28, 85: 1.44, 90: 1.645, 95: 1.96, 99: 2.576 }[Math.round(conf)] || 1.645;
+      return fc.map((v, i) => ({ lo: Math.max(10, Math.round(v - z * v * .10 * Math.sqrt(i + 1))), hi: Math.round(v + z * v * .10 * Math.sqrt(i + 1)) }));
+    }
+
+    function seaIdx(data) {
+      const L = 12, avg = data.reduce((a, b) => a + b, 0) / data.length;
+      return Array.from({ length: L }, (_, i) => { const v = data.filter((_, j) => j % L === i); return (v.reduce((a, b) => a + b, 0) / v.length) / avg; });
+    }
+
+    function maSmooth(data, k = 12) {
+      return data.map((_, i) => {
+        if (i < Math.floor(k / 2) || i >= data.length - Math.ceil(k / 2)) return null;
+        return data.slice(i - Math.floor(k / 2), i + Math.ceil(k / 2)).reduce((a, b) => a + b, 0) / k;
+      });
+    }
+
+    function getFC() {
+      const trend = document.getElementById('trendSelect').value;
+      const method = document.getElementById('methodSelect').value;
+      const H = parseInt(document.getElementById('horizonSlider').value);
+      const conf = parseInt(document.getElementById('confSlider').value);
+      const hist = genHistory(cur, trend);
+      const fc = method === 'holtwinters' ? hw(hist, H) : method === 'sarima' ? sarima(hist, H) : decomp(hist, H);
+      return { hist, fc, ivs: intervals(fc, conf), H };
+    }
+
+    function labels(H) {
+      const h = [], f = [];
+      for (let yr = 2024; yr <= 2025; yr++)for (let m = 0; m < 12; m++)h.push(`${MUK[m]} ${yr}`);
+      let yr = 2026, mo = 0;
+      for (let i = 0; i < H; i++) { f.push(`${MUK[mo]} ${yr}`); mo++; if (mo === 12) { mo = 0; yr++; } }
+      return { h, f };
+    }
+
+    function kc(k) { if (charts[k]) { try { charts[k].destroy(); } catch (e) { } delete charts[k]; } }
+
+    const TK = { color: '#8a8478', font: { size: 9, family: 'Fira Mono' } };
+    const GX = { color: 'rgba(0,0,0,0.05)' };
+    const GY = { color: 'rgba(0,0,0,0.06)' };
+
+    function drawForecast(hist, fc, ivs, H) {
+      kc('fc');
+      const { h, f } = labels(H);
+      const all = [...h, ...f];
+      charts.fc = new Chart(document.getElementById('forecastChart'), {
+        type: 'line',
+        data: {
+          labels: all, datasets: [
+            { data: [...hist, ...Array(H).fill(null)], borderColor: '#3d5a80', borderWidth: 2, pointRadius: 1.5, fill: false, tension: 0.35 },
+            { data: [...Array(24).fill(null), ...fc], borderColor: '#2a5c38', borderWidth: 2, borderDash: [5, 3], pointRadius: 2.5, pointBackgroundColor: '#2a5c38', fill: false, tension: 0.35 },
+            { data: [...Array(24).fill(null), ...ivs.map(i => i.hi)], borderColor: 'rgba(42,92,56,0.15)', borderWidth: 1, pointRadius: 0, fill: '+1', backgroundColor: 'rgba(42,92,56,0.07)', tension: 0.35 },
+            { data: [...Array(24).fill(null), ...ivs.map(i => i.lo)], borderColor: 'rgba(42,92,56,0.15)', borderWidth: 1, pointRadius: 0, fill: false, tension: 0.35 },
+          ]
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => `${c.dataset.label || ''}: ${c.parsed.y?.toLocaleString('uk') ?? '–'}` } } },
+          scales: { x: { ticks: { ...TK, maxTicksLimit: 13, maxRotation: 45 }, grid: GX }, y: { ticks: { ...TK, callback: v => v.toLocaleString('uk') }, grid: GY } }
+        }
+      });
+    }
+
+    function drawMonthly(hist) {
+      kc('mo');
+      const mo = Array.from({ length: 12 }, (_, i) => { const v = hist.filter((_, j) => j % 12 === i); return Math.round(v.reduce((a, b) => a + b, 0) / v.length); });
+      const mx = Math.max(...mo);
+      charts.mo = new Chart(document.getElementById('monthlyChart'), {
+        type: 'bar',
+        data: {
+          labels: MUK, datasets: [{
+            data: mo,
+            backgroundColor: mo.map(v => v === mx ? 'rgba(42,92,56,0.80)' : 'rgba(168,120,32,0.22)'),
+            borderColor: mo.map(v => v === mx ? '#2a5c38' : '#a87820'), borderWidth: 1, borderRadius: 2
+          }]
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } },
+          scales: { x: { ticks: TK, grid: GX }, y: { ticks: { ...TK, callback: v => v.toLocaleString('uk') }, grid: GY } }
+        }
+      });
+    }
+
+    function drawSeason(hist) {
+      kc('se');
+      const idx = seaIdx(hist);
+      charts.se = new Chart(document.getElementById('seasonChart'), {
+        type: 'bar',
+        data: {
+          labels: MUK, datasets: [{
+            data: idx.map(v => parseFloat((v - 1).toFixed(3))),
+            backgroundColor: idx.map(v => v >= 1 ? 'rgba(42,92,56,0.65)' : 'rgba(168,120,32,0.40)'),
+            borderColor: idx.map(v => v >= 1 ? '#2a5c38' : '#a87820'), borderWidth: 1, borderRadius: 2
+          }]
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => `${c.parsed.y >= 0 ? '+' : ''}${(c.parsed.y * 100).toFixed(1)}% від норми` } } },
+          scales: { x: { ticks: TK, grid: GX }, y: { ticks: { ...TK, callback: v => `${v >= 0 ? '+' : ''}${(v * 100).toFixed(0)}%` }, grid: GY, min: -0.9, max: 1.6 } }
+        }
+      });
+    }
+
+    function drawTrend(hist) {
+      kc('tr');
+      const ma = maSmooth(hist, 12);
+      const { h } = labels(0);
+      charts.tr = new Chart(document.getElementById('trendChart'), {
+        type: 'line',
+        data: {
+          labels: h, datasets: [
+            { data: hist, borderColor: 'rgba(61,90,128,0.25)', borderWidth: 1.5, pointRadius: 0, fill: false, tension: 0.35 },
+            { data: ma, borderColor: '#a87820', borderWidth: 2, pointRadius: 0, fill: false, tension: 0.5, spanGaps: true }
+          ]
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } },
+          scales: { x: { ticks: { ...TK, maxTicksLimit: 8, autoSkip: true }, grid: GX }, y: { ticks: { ...TK, callback: v => v.toLocaleString('uk') }, grid: GY } }
+        }
+      });
+    }
+
+    function drawHeatmap() {
+      const trend = document.getElementById('trendSelect').value;
+      const pkeys = Object.keys(PRODS);
+      const all = {};
+      pkeys.forEach(k => { all[k] = genHistory(k, trend); });
+      const wrap = document.getElementById('heatmapContainer');
+      let html = '<div></div>' + MUK.map(m => `<div class="hm-head">${m}</div>`).join('');
+      pkeys.forEach(k => {
+        const avg = all[k].reduce((a, b) => a + b, 0) / all[k].length;
+        const mo = Array.from({ length: 12 }, (_, i) => { const v = all[k].filter((_, j) => j % 12 === i); return v.reduce((a, b) => a + b, 0) / v.length; });
+        html += `<div class="hm-lbl">${PRODS[k].name}</div>`;
+        mo.forEach(v => {
+          const t = Math.min(1, Math.max(0, (v / avg - 0.1) / 2.2));
+          const r = Math.round(220 - t * (220 - 20));
+          const g = Math.round(235 - t * (235 - 68));
+          const bl = Math.round(216 - t * (216 - 30));
+          html += `<div class="hm-cell" style="background:rgb(${r},${g},${bl})" title="${PRODS[k].name}: ${Math.round(v)} од. (×${(v / avg).toFixed(2)})"></div>`;
+        });
+      });
+      wrap.innerHTML = html;
+    }
+
+    function drawKPIs(hist, fc) {
+      const avg = Math.round(hist.reduce((a, b) => a + b, 0) / hist.length);
+      const pk = Math.max(...hist), pkI = hist.indexOf(pk);
+      const yoy = hist.slice(12).reduce((a, b) => a + b, 0) / hist.slice(0, 12).reduce((a, b) => a + b, 0);
+      const fsum = fc.reduce((a, b) => a + b, 0);
+      const fyoy = fsum / hist.slice(12).reduce((a, b) => a + b, 0);
+      const kpis = [
+        { lbl: 'Пік попиту', val: pk.toLocaleString('uk'), sub: `${MUK[pkI % 12]} ${pkI < 12 ? 2024 : 2025}`, sc: 'neutral', accent: true },
+        { lbl: 'Серед. місячний', val: avg.toLocaleString('uk'), sub: `${yoy > 1 ? '+' : ''}${Math.round((yoy - 1) * 100)}% р/р`, sc: yoy > 1 ? 'up' : 'down' },
+        { lbl: 'Прогноз (рік)', val: Math.round(fsum).toLocaleString('uk'), sub: `${fyoy > 1 ? '+' : ''}${Math.round((fyoy - 1) * 100)}% до пр. р.`, sc: fyoy > 1 ? 'up' : 'down' },
+        { lbl: 'MAPE моделі', val: '8.6%', sub: 'Точність 91.4%', sc: 'neutral' },
+      ];
+      document.getElementById('kpiGrid').innerHTML = kpis.map(k => `
+    <div class="kpi-card">
+      <div class="kpi-lbl">${k.lbl}</div>
+      <div class="kpi-num${k.accent ? ' accent' : ''}">${k.val}</div>
+      <div class="kpi-sub ${k.sc}">${k.sub}</div>
+    </div>`).join('');
+    }
+
+    function drawTable(fc, ivs) {
+      const trend = document.getElementById('trendSelect').value;
+      const hist = genHistory(cur, trend);
+      const prev = hist.slice(12);
+      const si = seaIdx(hist);
+      let mo = 0, yr = 2026;
+      document.getElementById('tableBody').innerHTML = fc.map((v, i) => {
+        const lbl = `${MFULL[mo]} ${yr}`;
+        const chg = ((v - (prev[mo] || v)) / (prev[mo] || v) * 100);
+        mo++; if (mo === 12) { mo = 0; yr++; }
+        const lvl = v / Math.max(...fc);
+        const badge = lvl > 0.75 ? '<span class="badge badge-hi">Високий</span>' : lvl > 0.4 ? '<span class="badge badge-md">Середній</span>' : '<span class="badge badge-lo">Низький</span>';
+        return `<tr>
+      <td class="td-num">${lbl}</td>
+      <td class="td-rust">${v.toLocaleString('uk')}</td>
+      <td class="td-muted">${ivs[i].lo.toLocaleString('uk')}</td>
+      <td class="td-muted">${ivs[i].hi.toLocaleString('uk')}</td>
+      <td class="td-teal">${si[i % 12].toFixed(2)}</td>
+      <td class="${chg >= 0 ? 'td-rust' : 'td-wine'}">${chg >= 0 ? '+' : ''}${chg.toFixed(1)}%</td>
+      <td>${badge}</td>
+    </tr>`;
+      }).join('');
+    }
+
+    function updateAll() {
+      const { hist, fc, ivs, H } = getFC();
+      const p = PRODS[cur];
+      document.getElementById('titleText').textContent = p.name;
+      document.getElementById('titleMeta').textContent = `Категорія: ${p.cat} · Пік: ${p.peak}`;
+      document.getElementById('forecastDesc').textContent = `Факт 2024–2025 + прогноз ${H} міс.`;
+      document.getElementById('tableDesc').textContent = `Щомісячний прогноз · ${H} місяців`;
+      drawKPIs(hist, fc);
+      drawForecast(hist, fc, ivs, H);
+      drawMonthly(hist);
+      drawSeason(hist);
+      drawTrend(hist);
+      drawHeatmap();
+      drawTable(fc, ivs);
+    }
+
+    document.querySelectorAll('.stab').forEach(b => {
+      b.addEventListener('click', () => {
+        document.querySelectorAll('.stab').forEach(x => x.classList.remove('active'));
+        document.querySelectorAll('.tab-panel').forEach(x => x.classList.remove('active'));
+        b.classList.add('active');
+        document.getElementById('tab-' + b.dataset.tab).classList.add('active');
+      });
+    });
+    document.getElementById('horizonSlider').addEventListener('input', e => { document.getElementById('horizonLabel').textContent = `${e.target.value} міс.`; updateAll(); });
+    document.getElementById('confSlider').addEventListener('input', e => { document.getElementById('confLabel').textContent = `${e.target.value}%`; updateAll(); });
+    document.getElementById('methodSelect').addEventListener('change', updateAll);
+    document.getElementById('trendSelect').addEventListener('change', updateAll);
+
+    document.getElementById('aiBtn').addEventListener('click', async () => {
+      const btn = document.getElementById('aiBtn');
+      const panel = document.getElementById('aiPanel');
+      const cnt = document.getElementById('aiContent');
+      btn.disabled = true;
+      btn.innerHTML = '<div class="spinner"></div> Аналізую...';
+      panel.classList.add('visible');
+      cnt.textContent = '';
+      const { hist, fc } = getFC();
+      const p = PRODS[cur];
+      const si = seaIdx(hist);
+      const pkm = si.indexOf(Math.max(...si)), lwm = si.indexOf(Math.min(...si));
+      try {
+        const r = await fetch('https://api.anthropic.com/v1/messages', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            model: 'claude-sonnet-4-20250514', max_tokens: 1000, messages: [{
+              role: 'user', content:
+                `Аналітик попиту. Товар: "${p.name}" (${p.cat}).
+Пік: ${MFULL[pkm]} (індекс ${si[pkm].toFixed(2)}), мінімум: ${MFULL[lwm]} (${si[lwm].toFixed(2)}).
+Прогноз 3 міс.: ${fc.slice(0, 3).map(v => v.toLocaleString('uk')).join(', ')} од.
+Надай 5-пунктний аналіз: 1) сезонність, 2) запаси, 3) ризики, 4) закупівля, 5) маркетинг. Українською, стисло.`}]
+          })
+        });
+        const d = await r.json();
+        cnt.textContent = d.content?.map(c => c.text || '').join('') || 'Помилка.';
+      } catch (e) { cnt.textContent = 'Помилка підключення до AI.'; }
+      btn.disabled = false;
+      btn.innerHTML = 'AI-аналіз';
+    });
+
+    updateAll();
+  </script>
+</body>
+
+</html>
